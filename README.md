@@ -1,8 +1,8 @@
 # rememe-for-nim-gfx
 
 A tiny **memory game** — match pairs of revealed symbols — ported to **Nim** on
-top of **[nim-gfx](../nim-gfx)** (SDL2 + Cairo + HarfBuzz + FreeType). This is the Nim
-version of [rememe](../rememe).
+top of **[nim-gfx](https://github.com/arkenidar/nim-gfx)** (SDL2 + Cairo + HarfBuzz + FreeType). This is the Nim
+version of [rememe](https://github.com/arkenidar/rememe).
 
 Same game, same rules, same 480×800 portrait canvas: flip cards to find pairs,
 with a flip animation and title / play / win screens. Board sizes: 4×3, 4×4,

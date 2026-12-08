@@ -1,7 +1,7 @@
 # rememe-for-nim-gfx
 
 A tiny **memory game** — match pairs of revealed symbols — ported to **Nim** on
-top of **[nim-gfx](../nim-gfx)** (SDL2 + Cairo + Pango). This is the Nim
+top of **[nim-gfx](../nim-gfx)** (SDL2 + Cairo + HarfBuzz + FreeType). This is the Nim
 version of [rememe](../rememe).
 
 Same game, same rules, same 480×800 portrait canvas: flip cards to find pairs,
@@ -10,7 +10,7 @@ with a flip animation and title / play / win screens. Board sizes: 4×3, 4×4,
 
 ## Differences from the C version
 
-- **No embedded assets.** Text is rendered with Pango; the 12 card icons are
+- **No embedded assets.** Text is rendered with HarfBuzz + FreeType (via Cairo); the 12 card icons are
   drawn as tinted vector shapes (via a small `polygon` / `polyline` / `arc`
   addition to nim-gfx) instead of a compiled-in TTF + PNG sprite sheet.
 - **No `scale.c`.** nim-gfx letterboxes the fixed logical canvas into the
@@ -30,7 +30,7 @@ with a flip animation and title / play / win screens. Board sizes: 4×3, 4×4,
 
 ## Build & run
 
-Requires Nim ≥ 2.0 and the SDL2 / Cairo / Pango dev libraries. Build from this
+Requires Nim ≥ 2.0 and the SDL2 / Cairo / HarfBuzz / FreeType dev libraries. Build from this
 directory:
 
 ```sh

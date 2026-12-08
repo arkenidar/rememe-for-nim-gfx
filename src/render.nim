@@ -1,7 +1,7 @@
-# render.nim — all drawing for rememe (text via Pango, symbols via vector shapes).
+# render.nim — all drawing for rememe (text via HarfBuzz + FreeType, symbols via vector shapes).
 #
 # Port of rememe's src/render.c to Nim, on the nim-gfx facade. Text uses
-# Pango (drawText / textSize); the 12 card icons are drawn as tinted vector
+# HarfBuzz + FreeType (drawText / textSize); the 12 card icons are drawn as tinted vector
 # shapes instead of a PNG sprite sheet, so there are no embedded assets.
 
 import std/math

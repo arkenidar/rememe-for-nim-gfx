@@ -1,11 +1,26 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>rememe (WASM)</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="rememe — the memory game, rendered by nim-gfx: all-C stack (SDL2 + Cairo + HarfBuzz + FreeType) compiled to WASM.">
+<title>rememe (WASM) — memory game · nim-gfx (SDL2 + Cairo + HarfBuzz + FreeType)</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+canvas{display:block}
+.credit{display:block;padding:5px 8px;text-align:center;background:#0d1117;color:#8b949e;font:12px/1.4 system-ui,sans-serif}
+.credit a{color:#79c0ff;text-decoration:none}
+</style>
 </head><body>
 <canvas id="canvas"></canvas>
+<div class="credit">rememe — rendered by <a href="https://github.com/arkenidar/nim-gfx">nim-gfx</a> · SDL2 + Cairo + HarfBuzz + FreeType → WASM</div>
 <script>
 var c=document.getElementById('canvas');
-function fit(){c.style.width=window.innerWidth+'px';c.style.height=window.innerHeight+'px';}
+var credit=document.querySelector('.credit');
+function fit(){
+  var ch=credit.offsetHeight||0;
+  c.style.width=window.innerWidth+'px';
+  c.style.height=(window.innerHeight-ch)+'px';
+}
 window.addEventListener('resize',fit);
 window.addEventListener('orientationchange',fit);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);

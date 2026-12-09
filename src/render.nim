@@ -215,13 +215,18 @@ proc renderTitle(ren: Renderer) =
 proc renderPlay(ren: Renderer; now: int) =
   let hud = hudNode.rect
   let fs = scl(18.0)
-  drawText(ren, hud.x, hud.y + (hud.h - fs) / 2.0, "MOVES " & $moves, cHudText, fs)
-
   let timeText = "TIME " & formatTime(elapsedS(now))
-  let tw = float(textW(ren, timeText, fs))
-  drawText(ren, hud.x + hud.w - tw, hud.y + (hud.h - fs) / 2.0, timeText, cHudText, fs)
 
-  hline(ren, hud.y + hud.h - 2.0, playRoot.rect.w, cMuted)
+  if landscape:
+    # side panel: MOVES above TIME, plus a vertical divider.
+    drawText(ren, hud.x + scl(12.0), hud.y + scl(16.0), "MOVES " & $moves, cHudText, fs)
+    drawText(ren, hud.x + scl(12.0), hud.y + scl(16.0) + fs + scl(8.0), timeText, cHudText, fs)
+    fillRect(ren, hud.x + hud.w, hud.y, 2.0, hud.h, cMuted)
+  else:
+    drawText(ren, hud.x, hud.y + (hud.h - fs) / 2.0, "MOVES " & $moves, cHudText, fs)
+    let tw = float(textW(ren, timeText, fs))
+    drawText(ren, hud.x + hud.w - tw, hud.y + (hud.h - fs) / 2.0, timeText, cHudText, fs)
+    hline(ren, hud.y + hud.h - 2.0, playRoot.rect.w, cMuted)
 
   for i in 0 ..< nCards:
     drawCard(ren, i)

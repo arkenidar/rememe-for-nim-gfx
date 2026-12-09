@@ -62,6 +62,7 @@ var
   cardNodes*: seq[Node]
   lastW*, lastH*: float
   uiScale* = 1.0              # responsive UI scale (1.0 at phone size)
+  landscape* = false          # true when the window is wider than tall
 
 # private state
 var
@@ -90,7 +91,7 @@ proc buildLayout*() =
 
   # ---- title screen (content vertically centered, footer bottom-docked) ----
   titleRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
-                   padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 10.0)
+                   padL: float(MARGIN), padR: float(MARGIN), padT: scl(20.0), padB: scl(20.0), gapV: 10.0)
   titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: scl(34.0))
   let titleCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
   let titleContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 10.0)
@@ -117,7 +118,7 @@ proc buildLayout*() =
 
   # ---- win screen (content vertically centered, footer bottom-docked) ----
   winRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
-                 padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 12.0)
+                 padL: float(MARGIN), padR: float(MARGIN), padT: scl(20.0), padB: scl(20.0), gapV: 12.0)
   winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: scl(34.0))
   let winCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
   let winContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 12.0)
@@ -140,31 +141,45 @@ proc rebuildGrid() =
 
 proc relayout*(w, h: float) =
   lastW = w; lastH = h
-  # responsive UI scale: enlarge UI on large windows, floor at phone size.
-  var s = min(w, h) / 600.0
-  if s < 1.0: s = 1.0
-  if s > 1.8: s = 1.8
+  landscape = w > h
+
+  # responsive UI scale: shrink on small windows, enlarge on big ones.
+  var s = min(w / 480.0, h / 800.0)
+  if s < 0.55: s = 0.55
+  if s > 1.5: s = 1.5
   if abs(s - uiScale) > 0.01:
     uiScale = s
     buildLayout()
     rebuildGrid()
 
-  # keep cards roughly square: cap the board width to the available height,
-  # scaled by cols/rows, so it doesn't sprawl on wide windows.
-  let boardH = h - float(HUD_H) - float(MARGIN)
+  # board width cap: keep cards from getting too wide (gentle in landscape).
+  let boardH = if landscape: h - float(MARGIN)
+               else: h - scl(float(HUD_H)) - float(MARGIN)
   var maxBoardW = 0.0
   if rows > 0 and boardH > 0.0:
     maxBoardW = boardH * (float(COLS) / float(rows))
+    if landscape: maxBoardW *= 1.5
   gridNode.maxW = maxBoardW
 
-  # landscape orientation: also centre the HUD strip to the board's width so
-  # the header lines up with the (centred, narrower) board.
-  if w > h and maxBoardW > 0.0:
-    hudNode.hints = {hFillX, hCenterX}
-    hudNode.maxW = maxBoardW
-  else:
-    hudNode.hints = {hFillX}
+  # configure the play screen per orientation.
+  if landscape:
+    # side-by-side: HUD panel left, board right.
+    playRoot.kind = lkHorizontal
+    hudNode.hints = {hFillY}
+    hudNode.minW = scl(150.0)
+    hudNode.minH = 0.0
     hudNode.maxW = 0.0
+    gridNode.hints = {hFillX, hFillY, hCenterX}
+    playRoot.children = @[hudNode, gridNode]
+  else:
+    # portrait: HUD strip top, board below.
+    playRoot.kind = lkVertical
+    hudNode.hints = {hFillX}
+    hudNode.minH = scl(float(HUD_H))
+    hudNode.minW = 0.0
+    hudNode.maxW = 0.0
+    gridNode.hints = {hFillX, hFillY, hCenterX}
+    playRoot.children = @[hudNode, gridNode]
 
   applyLayout(titleRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
   applyLayout(playRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))

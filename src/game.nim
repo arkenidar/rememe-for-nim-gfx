@@ -1,8 +1,14 @@
-# game.nim — rememe game state + logic (pure Nim, no gfx dependency).
+# game.nim — rememe game state + logic (pure Nim; no gfx dependency).
 #
-# Port of rememe's src/rememe.c to Nim. Everything here is plain Nim so the
-# logic is easy to reason about in isolation; drawing lives in render.nim and
+# Uses ui/layout (pure geometry) for responsive layout: the layout tree is
+# built here and re-flowed on resize, so drawing (render.nim) and hit-testing
+# read node rects instead of fixed constants. Drawing lives in render.nim and
 # the main loop + input in rememe.nim.
+
+import ui/layout
+export layout    # re-export Rect, Node, Hints, applyLayout for render.nim
+
+import ui/events    # hitRect for input hit-testing
 
 type
   CardState* = enum
@@ -16,14 +22,9 @@ type
     state*: CardState # csHidden / csRevealed / csMatched
     flip*: float      # 0 = face-down, 1 = face-up (animation progress)
 
-  Rect* = object
-    x*, y*, w*, h*: int
-
 # --- constants --------------------------------------------------------------
 
 const
-  LOGICAL_W* = 480
-  LOGICAL_H* = 800
   DESKTOP_WIN_W* = 360
   DESKTOP_WIN_H* = 600
 
@@ -46,18 +47,20 @@ const
 
 var
   cards*: array[MAX_CARDS, Card]
-  cardRects*: array[MAX_CARDS, Rect]
   rows* = DEFAULT_ROWS
   nCards* = 0
   screen* = scrTitle
   moves* = 0
   finalTimeS* = 0
 
-  # fixed UI rectangles (positions chosen for the 480x800 canvas)
-  titleArrowL* = Rect(x: 100, y: 280, w: 64, h: 64)
-  titleArrowR* = Rect(x: 340, y: 280, w: 64, h: 64)
-  titleStart* = Rect(x: 140, y: 470, w: 200, h: 64)
-  winAgain* = Rect(x: 140, y: 520, w: 200, h: 64)
+  # layout tree (re-flowed on resize)
+  titleRoot*, playRoot*, winRoot*: Node
+  hudNode*, gridNode*: Node
+  titleArrowL*, titleArrowR*, titleStart*, winAgain*: Node
+  titleLabelNode*, sizeLabelNode*, sizeTextNode*, pairsLabelNode*, titleFooterNode*: Node
+  winTitleNode*, winMovesNode*, winTimeNode*, winFooterNode*: Node
+  cardNodes*: seq[Node]
+  lastW*, lastH*: float
 
 # private state
 var
@@ -79,24 +82,68 @@ proc rngNext(): uint32 =
 
 # --- setup & helper logic ----------------------------------------------------
 
-proc pointInRect(x, y: int; r: Rect): bool =
-  x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h
+proc buildLayout*() =
+  ## Build the three screen layouts once; re-flow them with relayout().
 
-proc layoutCards() =
-  let areaX = MARGIN
-  let areaY = HUD_H + MARGIN
-  let areaW = LOGICAL_W - 2 * MARGIN
-  let areaH = LOGICAL_H - areaY - MARGIN
-  let cw = (areaW - (COLS - 1) * GAP) div COLS
-  let ch = (areaH - (rows - 1) * GAP) div rows
+  # ---- title screen ----
+  titleRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
+                   padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 10.0)
+  titleLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
+  sizeLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
+  let sizeRow = Node(kind: lkHorizontal, hints: {hCenterX}, gapH: 8.0, minH: 64.0)
+  titleArrowL = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 64.0, fixedH: 64.0)
+  sizeTextNode = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 120.0, fixedH: 64.0)
+  titleArrowR = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 64.0, fixedH: 64.0)
+  sizeRow.children = @[titleArrowL, sizeTextNode, titleArrowR]
+  pairsLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
+  titleStart = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
+  titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  let titleSpacer = Node(kind: lkLeaf, hints: {hFillX, hFillY})
+  titleRoot.children = @[titleLabelNode, sizeLabelNode, sizeRow, pairsLabelNode,
+                         titleStart, titleFooterNode, titleSpacer]
 
-  var i = 0
-  for r in 0 ..< rows:
-    for c in 0 ..< COLS:
-      cardRects[i] = Rect(x: areaX + c * (cw + GAP),
-                          y: areaY + r * (ch + GAP),
-                          w: cw, h: ch)
-      inc i
+  # ---- play screen ----
+  playRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
+                  padL: float(MARGIN), padR: float(MARGIN), padT: 0.0, padB: float(MARGIN))
+  hudNode = Node(kind: lkLeaf, hints: {hFillX}, minH: float(HUD_H))
+  gridNode = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: COLS,
+                  gapH: float(GAP), gapV: float(GAP))
+  playRoot.children = @[hudNode, gridNode]
+
+  # ---- win screen ----
+  winRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
+                 padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 12.0)
+  winTitleNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
+  winMovesNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
+  winTimeNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
+  winAgain = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
+  winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  let winSpacer = Node(kind: lkLeaf, hints: {hFillX, hFillY})
+  winRoot.children = @[winTitleNode, winMovesNode, winTimeNode, winAgain,
+                       winFooterNode, winSpacer]
+
+proc rebuildGrid() =
+  nCards = COLS * rows
+  gridNode.children.setLen(0)
+  cardNodes = newSeq[Node](nCards)
+  for i in 0 ..< nCards:
+    let card = Node(kind: lkLeaf, hints: {hFillX, hFillY, hFillCol, hFillRow})
+    gridNode.children.add(card)
+    cardNodes[i] = card
+
+proc relayout*(w, h: float) =
+  lastW = w; lastH = h
+  applyLayout(titleRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
+  applyLayout(playRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
+  applyLayout(winRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
+
+proc changeRows*(delta: int) =
+  let nr = rows + delta
+  if nr < MIN_ROWS or nr > MAX_ROWS: return
+  rows = nr
+  rebuildGrid()
+  if lastW > 0.0 and lastH > 0.0:
+    relayout(lastW, lastH)
 
 proc initBoard(now: int) =
   nCards = COLS * rows
@@ -110,13 +157,15 @@ proc initBoard(now: int) =
     let j = int(rngNext() mod uint32(i + 1))
     swap(cards[i].symbol, cards[j].symbol)
 
-  layoutCards()
+  rebuildGrid()
   first = -1
   second = -1
   moves = 0
   mismatchTimer = 0
   playStartTicks = now
   finalTimeS = 0
+  if lastW > 0.0 and lastH > 0.0:
+    relayout(lastW, lastH)
 
 proc startGame*(now: int) =
   initBoard(now)
@@ -148,18 +197,19 @@ proc resolveMismatch() =
   second = -1
   mismatchTimer = 0
 
-proc handleTap*(x, y, now: int) =
+proc handleTap*(x, y: float; now: int) =
   case screen
   of scrTitle:
-    if pointInRect(x, y, titleArrowL):
-      if rows > MIN_ROWS: dec rows
-    elif pointInRect(x, y, titleArrowR):
-      if rows < MAX_ROWS: inc rows
-    elif pointInRect(x, y, titleStart):
+    if hitRect(x, y, titleArrowL.rect.x, titleArrowL.rect.y, titleArrowL.rect.w, titleArrowL.rect.h):
+      changeRows(-1)
+    elif hitRect(x, y, titleArrowR.rect.x, titleArrowR.rect.y, titleArrowR.rect.w, titleArrowR.rect.h):
+      changeRows(1)
+    elif hitRect(x, y, titleStart.rect.x, titleStart.rect.y, titleStart.rect.w, titleStart.rect.h):
       startGame(now)
   of scrPlay:
     for i in 0 ..< nCards:
-      if pointInRect(x, y, cardRects[i]):
+      let r = cardNodes[i].rect
+      if hitRect(x, y, r.x, r.y, r.w, r.h):
         let c = addr cards[i]
         if c.state != csHidden:
           return  # already revealed or matched: ignore
@@ -183,7 +233,7 @@ proc handleTap*(x, y, now: int) =
             mismatchTimer = PAUSE_MS
         return
   of scrWin:
-    if pointInRect(x, y, winAgain):
+    if hitRect(x, y, winAgain.rect.x, winAgain.rect.y, winAgain.rect.w, winAgain.rect.h):
       startGame(now)
 
 # --- update (animation / timers) ---------------------------------------------

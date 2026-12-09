@@ -7,18 +7,20 @@ version of [rememe](https://github.com/arkenidar/rememe).
 **▶ Try it live (WASM):** https://arkenidar.com/web/wasm/rememe/ — built from this
 repo with `./wasm/build.sh`.
 
-Same game, same rules, same 480×800 portrait canvas: flip cards to find pairs,
-with a flip animation and title / play / win screens. Board sizes: 4×3, 4×4,
-4×5, 4×6 (6–12 pairs; default 4×4).
+Same game, same rules, now with a responsive layout that reflows to the window
+size (no letterbox): flip cards to find pairs, with a flip animation and
+title / play / win screens. Board sizes: 4×3, 4×4, 4×5, 4×6 (6–12 pairs;
+default 4×4).
 
 ## Differences from the C version
 
 - **No embedded assets.** Text is rendered with HarfBuzz + FreeType (via Cairo); the 12 card icons are
   drawn as tinted vector shapes (via a small `polygon` / `polyline` / `arc`
   addition to nim-gfx) instead of a compiled-in TTF + PNG sprite sheet.
-- **No `scale.c`.** nim-gfx letterboxes the fixed logical canvas into the
-  window and renders at the window's native resolution, so text stays crisp at
-  any size for free.
+- **No `scale.c` / no fixed canvas.** The UI is laid out with nim-gfx's
+  `ui/layout` (a FOX-inspired hint/packer/matrix engine) and re-flows on
+  resize, so it fills the window instead of letterboxing a fixed 480×800
+  canvas.
 
 ## Controls
 

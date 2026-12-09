@@ -40,39 +40,31 @@ let symColors = [
 
 # --- small drawing primitives ------------------------------------------------
 
-proc fillRectI(ren: Renderer; r: Rect; c: Color) =
-  fillRect(ren, float(r.x), float(r.y), float(r.w), float(r.h), c)
+proc fillBordered(ren: Renderer; r: Rect; bc, fill: Color; t: float) =
+  fillRect(ren, r.x, r.y, r.w, r.h, bc)
+  fillRect(ren, r.x + t, r.y + t, max(r.w - 2.0 * t, 1.0), max(r.h - 2.0 * t, 1.0), fill)
 
-proc fillBordered(ren: Renderer; r: Rect; bc, fill: Color; t: int) =
-  fillRectI(ren, r, bc)
-  var inner = Rect(x: r.x + t, y: r.y + t, w: r.w - 2 * t, h: r.h - 2 * t)
-  if inner.w < 1: inner.w = 1
-  if inner.h < 1: inner.h = 1
-  fillRectI(ren, inner, fill)
-
-proc hline(ren: Renderer; y: int; c: Color) =
-  fillRect(ren, 0.0, float(y), float(LOGICAL_W), 2.0, c)
+proc hline(ren: Renderer; y, w: float; c: Color) =
+  fillRect(ren, 0.0, y, w, 2.0, c)
 
 # --- text helpers ------------------------------------------------------------
 
 proc textW(ren: Renderer; text: string; px: float): int =
   textSize(ren, text, px)[0]
 
-proc drawTextCentered(ren: Renderer; text: string; y: float; px: float; c: Color) =
-  let w = textW(ren, text, px)
-  drawText(ren, float(LOGICAL_W - w) / 2.0, y, text, c, px)
+proc drawTextCenteredIn(ren: Renderer; r: Rect; text: string; px: float; c: Color) =
+  let w = float(textW(ren, text, px))
+  drawText(ren, r.x + (r.w - w) / 2.0, r.y + (r.h - px) / 2.0, text, c, px)
 
 proc drawCharCentered(ren: Renderer; ch: char; r: Rect; px: float; c: Color) =
   let s = $ch
-  let w = textW(ren, s, px)
-  let h = int(px)
-  drawText(ren, float(r.x + (r.w - w) div 2), float(r.y + (r.h - h) div 2), s, c, px)
+  let w = float(textW(ren, s, px))
+  drawText(ren, r.x + (r.w - w) / 2.0, r.y + (r.h - px) / 2.0, s, c, px)
 
 proc drawButton(ren: Renderer; r: Rect; label: string; px: float) =
-  fillBordered(ren, r, cHudText, cAccent, 3)
-  let w = textW(ren, label, px)
-  let h = int(px)
-  drawText(ren, float(r.x + (r.w - w) div 2), float(r.y + (r.h - h) div 2), label, cHudText, px)
+  fillBordered(ren, r, cHudText, cAccent, 3.0)
+  let w = float(textW(ren, label, px))
+  drawText(ren, r.x + (r.w - w) / 2.0, r.y + (r.h - px) / 2.0, label, cHudText, px)
 
 # --- symbols (vector replacements for the PNG sprite sheet) ------------------
 
@@ -177,67 +169,68 @@ proc drawSymbol(ren: Renderer; id: int; area: Rect; tint: Color) =
 # --- card drawing ------------------------------------------------------------
 
 proc drawCard(ren: Renderer; i: int) =
-  let r = cardRects[i]
+  let r = cardNodes[i].rect
   let c = cards[i]
-  let cx = r.x + r.w div 2
+  let cx = r.x + r.w / 2.0
 
   # horizontal "flip": collapse to the centre line, then grow back
-  var w: int
+  var w: float
   if c.flip < 0.5:
-    w = int(float(r.w) * (1.0 - 2.0 * c.flip))
+    w = r.w * (1.0 - 2.0 * c.flip)
   else:
-    w = int(float(r.w) * (2.0 * c.flip - 1.0))
-  if w < 1: w = 1
-  let card = Rect(x: cx - w div 2, y: r.y, w: w, h: r.h)
+    w = r.w * (2.0 * c.flip - 1.0)
+  if w < 1.0: w = 1.0
+  let card = Rect(x: cx - w / 2.0, y: r.y, w: w, h: r.h)
 
-  if w < 9:
-    fillRectI(ren, card, if c.flip < 0.5: cCardEdge else: cFaceBorder)
+  if w < 9.0:
+    fillRect(ren, card.x, card.y, card.w, card.h, if c.flip < 0.5: cCardEdge else: cFaceBorder)
     return
 
   if c.flip < 0.5:
     # face-down side
-    fillBordered(ren, card, cCardEdge, cCardBack, 4)
-    if w > 24 and r.h > 24:
-      fillRect(ren, float(cx - 4), float(r.y + r.h div 2 - 4), 8.0, 8.0, cCardEdge)
+    fillBordered(ren, card, cCardEdge, cCardBack, 4.0)
+    if w > 24.0 and r.h > 24.0:
+      fillRect(ren, cx - 4.0, r.y + r.h / 2.0 - 4.0, 8.0, 8.0, cCardEdge)
   else:
     # face-up side
     let edge = if c.state == csMatched: cMatch else: cFaceBorder
-    fillBordered(ren, card, edge, cFace, 4)
-    var pad = (if w < r.h: w else: r.h) div 5
-    if pad < 2: pad = 2
-    let sym = Rect(x: card.x + pad, y: r.y + pad, w: w - 2 * pad, h: r.h - 2 * pad)
+    fillBordered(ren, card, edge, cFace, 4.0)
+    var pad = (if w < r.h: w else: r.h) / 5.0
+    if pad < 2.0: pad = 2.0
+    let sym = Rect(x: card.x + pad, y: r.y + pad, w: card.w - 2.0 * pad, h: r.h - 2.0 * pad)
     drawSymbol(ren, c.symbol, sym, symColors[c.symbol mod 12])
 
 # --- screens -----------------------------------------------------------------
 
 proc renderTitle(ren: Renderer) =
-  drawTextCentered(ren, "REMEME", 110, 56, cAccent)
-  drawTextCentered(ren, "SIZE", 240, 18, cMuted)
-  drawCharCentered(ren, '<', titleArrowL, 32, cHudText)
-  drawCharCentered(ren, '>', titleArrowR, 32, cHudText)
-  drawTextCentered(ren, "4 X " & $rows, float(titleArrowL.y + (titleArrowL.h - 28) div 2), 26, cHudText)
-  drawTextCentered(ren, "PAIRS " & $(4 * rows div 2), 390, 20, cMuted)
-  drawButton(ren, titleStart, "START", 24)
-  drawTextCentered(ren, "ESCAPE QUIT", 700, 16, cMuted)
+  drawTextCenteredIn(ren, titleLabelNode.rect, "REMEME", 56, cAccent)
+  drawTextCenteredIn(ren, sizeLabelNode.rect, "SIZE", 18, cMuted)
+  drawCharCentered(ren, '<', titleArrowL.rect, 32, cHudText)
+  drawTextCenteredIn(ren, sizeTextNode.rect, "4 X " & $rows, 26, cHudText)
+  drawCharCentered(ren, '>', titleArrowR.rect, 32, cHudText)
+  drawTextCenteredIn(ren, pairsLabelNode.rect, "PAIRS " & $(COLS * rows div 2), 20, cMuted)
+  drawButton(ren, titleStart.rect, "START", 24)
+  drawTextCenteredIn(ren, titleFooterNode.rect, "ESCAPE QUIT", 16, cMuted)
 
 proc renderPlay(ren: Renderer; now: int) =
-  drawText(ren, float(MARGIN), float((HUD_H - 18) div 2), "MOVES " & $moves, cHudText, 18)
+  let hud = hudNode.rect
+  drawText(ren, hud.x, hud.y + (hud.h - 18.0) / 2.0, "MOVES " & $moves, cHudText, 18)
 
   let timeText = "TIME " & formatTime(elapsedS(now))
-  let tw = textW(ren, timeText, 18)
-  drawText(ren, float(LOGICAL_W - MARGIN - tw), float((HUD_H - 18) div 2), timeText, cHudText, 18)
+  let tw = float(textW(ren, timeText, 18))
+  drawText(ren, hud.x + hud.w - tw, hud.y + (hud.h - 18.0) / 2.0, timeText, cHudText, 18)
 
-  hline(ren, HUD_H - 2, cMuted)
+  hline(ren, hud.y + hud.h - 2.0, playRoot.rect.w, cMuted)
 
   for i in 0 ..< nCards:
     drawCard(ren, i)
 
 proc renderWin(ren: Renderer) =
-  drawTextCentered(ren, "YOU WIN", 180, 48, cMatch)
-  drawTextCentered(ren, "MOVES " & $moves, 360, 22, cHudText)
-  drawTextCentered(ren, "TIME " & formatTime(finalTimeS), 410, 22, cHudText)
-  drawButton(ren, winAgain, "AGAIN", 24)
-  drawTextCentered(ren, "ESCAPE TITLE", 700, 16, cMuted)
+  drawTextCenteredIn(ren, winTitleNode.rect, "YOU WIN", 48, cMatch)
+  drawTextCenteredIn(ren, winMovesNode.rect, "MOVES " & $moves, 22, cHudText)
+  drawTextCenteredIn(ren, winTimeNode.rect, "TIME " & formatTime(finalTimeS), 22, cHudText)
+  drawButton(ren, winAgain.rect, "AGAIN", 24)
+  drawTextCenteredIn(ren, winFooterNode.rect, "ESCAPE TITLE", 16, cMuted)
 
 proc frame*(ren: Renderer; now: int) =
   clear(ren, cBg)

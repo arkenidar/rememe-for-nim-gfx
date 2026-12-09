@@ -51,14 +51,17 @@ proc step() {.cdecl.} =
       of keyEnter, keySpace:
         if screen == scrTitle or screen == scrWin: startGame(now)
       of keyLeft:
-        if screen == scrTitle and rows > MIN_ROWS: dec rows
+        if screen == scrTitle: changeRows(-1)
       of keyRight:
-        if screen == scrTitle and rows < MAX_ROWS: inc rows
+        if screen == scrTitle: changeRows(1)
       else: discard
     of evMouseDown:
-      if e.button == btnLeft: handleTap(e.mouseX, e.mouseY, now)
+      if e.button == btnLeft: handleTap(float(e.mouseX), float(e.mouseY), now)
     of evFingerDown:
-      handleTap(int(e.fingerX), int(e.fingerY), now)
+      handleTap(e.fingerX, e.fingerY, now)
+    of evResize:
+      let (ww, wh) = windowSize(gWin)
+      relayout(float(ww), float(wh))
     else: discard
 
   update(dt)
@@ -69,7 +72,9 @@ proc main() =
   let (win, ren) = openWindow("rememe", DESKTOP_WIN_W, DESKTOP_WIN_H)
   gWin = win
   gRen = ren
-  setLogicalSize(gRen, float(LOGICAL_W), float(LOGICAL_H))
+  buildLayout()
+  let (ww, wh) = windowSize(win)
+  relayout(float(ww), float(wh))
   gRunning = true
   gLast = ticks()
 

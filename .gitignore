@@ -4,3 +4,4 @@ wasm/*.wasm
 wasm/*.ttf
 wasm/*.data
 wasm/*.png
+web/

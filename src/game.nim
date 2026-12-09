@@ -61,6 +61,7 @@ var
   winTitleNode*, winMovesNode*, winTimeNode*, winFooterNode*: Node
   cardNodes*: seq[Node]
   lastW*, lastH*: float
+  uiScale* = 1.0              # responsive UI scale (1.0 at phone size)
 
 # private state
 var
@@ -82,24 +83,26 @@ proc rngNext(): uint32 =
 
 # --- setup & helper logic ----------------------------------------------------
 
+proc scl*(v: float): float = v * uiScale
+
 proc buildLayout*() =
   ## Build the three screen layouts once; re-flow them with relayout().
 
   # ---- title screen (content vertically centered, footer bottom-docked) ----
   titleRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                    padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 10.0)
-  titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: scl(34.0))
   let titleCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
   let titleContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 10.0)
-  titleLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
-  sizeLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
-  let sizeRow = Node(kind: lkHorizontal, hints: {hCenterX}, gapH: 8.0, minH: 64.0)
-  titleArrowL = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 64.0, fixedH: 64.0)
-  sizeTextNode = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 120.0, fixedH: 64.0)
-  titleArrowR = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: 64.0, fixedH: 64.0)
+  titleLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(96.0))
+  sizeLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(34.0))
+  let sizeRow = Node(kind: lkHorizontal, hints: {hCenterX}, gapH: 8.0, minH: scl(64.0))
+  titleArrowL = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: scl(64.0), fixedH: scl(64.0))
+  sizeTextNode = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: scl(120.0), fixedH: scl(64.0))
+  titleArrowR = Node(kind: lkLeaf, hints: {hFixW, hFixH}, fixedW: scl(64.0), fixedH: scl(64.0))
   sizeRow.children = @[titleArrowL, sizeTextNode, titleArrowR]
-  pairsLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
-  titleStart = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
+  pairsLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(34.0))
+  titleStart = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: scl(200.0), fixedH: scl(64.0))
   titleContent.children = @[titleLabelNode, sizeLabelNode, sizeRow, pairsLabelNode, titleStart]
   titleCenter.children = @[titleContent]
   titleRoot.children = @[titleFooterNode, titleCenter]
@@ -107,7 +110,7 @@ proc buildLayout*() =
   # ---- play screen (HUD top; board constrained + centered) ----
   playRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                   padL: float(MARGIN), padR: float(MARGIN), padT: 0.0, padB: float(MARGIN))
-  hudNode = Node(kind: lkLeaf, hints: {hFillX}, minH: float(HUD_H))
+  hudNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(float(HUD_H)))
   gridNode = Node(kind: lkMatrix, hints: {hFillX, hFillY, hCenterX}, cols: COLS,
                   gapH: float(GAP), gapV: float(GAP))
   playRoot.children = @[hudNode, gridNode]
@@ -115,13 +118,13 @@ proc buildLayout*() =
   # ---- win screen (content vertically centered, footer bottom-docked) ----
   winRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                  padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 12.0)
-  winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: scl(34.0))
   let winCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
   let winContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 12.0)
-  winTitleNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
-  winMovesNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
-  winTimeNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
-  winAgain = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
+  winTitleNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(96.0))
+  winMovesNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(40.0))
+  winTimeNode = Node(kind: lkLeaf, hints: {hFillX}, minH: scl(40.0))
+  winAgain = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: scl(200.0), fixedH: scl(64.0))
   winContent.children = @[winTitleNode, winMovesNode, winTimeNode, winAgain]
   winCenter.children = @[winContent]
   winRoot.children = @[winFooterNode, winCenter]
@@ -137,6 +140,15 @@ proc rebuildGrid() =
 
 proc relayout*(w, h: float) =
   lastW = w; lastH = h
+  # responsive UI scale: enlarge UI on large windows, floor at phone size.
+  var s = min(w, h) / 600.0
+  if s < 1.0: s = 1.0
+  if s > 1.8: s = 1.8
+  if abs(s - uiScale) > 0.01:
+    uiScale = s
+    buildLayout()
+    rebuildGrid()
+
   # keep cards roughly square: cap the board width to the available height,
   # scaled by cols/rows, so it doesn't sprawl on wide windows.
   let boardH = h - float(HUD_H) - float(MARGIN)

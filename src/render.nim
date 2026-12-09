@@ -203,22 +203,23 @@ proc drawCard(ren: Renderer; i: int) =
 # --- screens -----------------------------------------------------------------
 
 proc renderTitle(ren: Renderer) =
-  drawTextCenteredIn(ren, titleLabelNode.rect, "REMEME", 56, cAccent)
-  drawTextCenteredIn(ren, sizeLabelNode.rect, "SIZE", 18, cMuted)
-  drawCharCentered(ren, '<', titleArrowL.rect, 32, cHudText)
-  drawTextCenteredIn(ren, sizeTextNode.rect, "4 X " & $rows, 26, cHudText)
-  drawCharCentered(ren, '>', titleArrowR.rect, 32, cHudText)
-  drawTextCenteredIn(ren, pairsLabelNode.rect, "PAIRS " & $(COLS * rows div 2), 20, cMuted)
-  drawButton(ren, titleStart.rect, "START", 24)
-  drawTextCenteredIn(ren, titleFooterNode.rect, "ESCAPE QUIT", 16, cMuted)
+  drawTextCenteredIn(ren, titleLabelNode.rect, "REMEME", scl(56), cAccent)
+  drawTextCenteredIn(ren, sizeLabelNode.rect, "SIZE", scl(18), cMuted)
+  drawCharCentered(ren, '<', titleArrowL.rect, scl(32), cHudText)
+  drawTextCenteredIn(ren, sizeTextNode.rect, "4 X " & $rows, scl(26), cHudText)
+  drawCharCentered(ren, '>', titleArrowR.rect, scl(32), cHudText)
+  drawTextCenteredIn(ren, pairsLabelNode.rect, "PAIRS " & $(COLS * rows div 2), scl(20), cMuted)
+  drawButton(ren, titleStart.rect, "START", scl(24))
+  drawTextCenteredIn(ren, titleFooterNode.rect, "ESCAPE QUIT", scl(16), cMuted)
 
 proc renderPlay(ren: Renderer; now: int) =
   let hud = hudNode.rect
-  drawText(ren, hud.x, hud.y + (hud.h - 18.0) / 2.0, "MOVES " & $moves, cHudText, 18)
+  let fs = scl(18.0)
+  drawText(ren, hud.x, hud.y + (hud.h - fs) / 2.0, "MOVES " & $moves, cHudText, fs)
 
   let timeText = "TIME " & formatTime(elapsedS(now))
-  let tw = float(textW(ren, timeText, 18))
-  drawText(ren, hud.x + hud.w - tw, hud.y + (hud.h - 18.0) / 2.0, timeText, cHudText, 18)
+  let tw = float(textW(ren, timeText, fs))
+  drawText(ren, hud.x + hud.w - tw, hud.y + (hud.h - fs) / 2.0, timeText, cHudText, fs)
 
   hline(ren, hud.y + hud.h - 2.0, playRoot.rect.w, cMuted)
 
@@ -226,11 +227,11 @@ proc renderPlay(ren: Renderer; now: int) =
     drawCard(ren, i)
 
 proc renderWin(ren: Renderer) =
-  drawTextCenteredIn(ren, winTitleNode.rect, "YOU WIN", 48, cMatch)
-  drawTextCenteredIn(ren, winMovesNode.rect, "MOVES " & $moves, 22, cHudText)
-  drawTextCenteredIn(ren, winTimeNode.rect, "TIME " & formatTime(finalTimeS), 22, cHudText)
-  drawButton(ren, winAgain.rect, "AGAIN", 24)
-  drawTextCenteredIn(ren, winFooterNode.rect, "ESCAPE TITLE", 16, cMuted)
+  drawTextCenteredIn(ren, winTitleNode.rect, "YOU WIN", scl(48), cMatch)
+  drawTextCenteredIn(ren, winMovesNode.rect, "MOVES " & $moves, scl(22), cHudText)
+  drawTextCenteredIn(ren, winTimeNode.rect, "TIME " & formatTime(finalTimeS), scl(22), cHudText)
+  drawButton(ren, winAgain.rect, "AGAIN", scl(24))
+  drawTextCenteredIn(ren, winFooterNode.rect, "ESCAPE TITLE", scl(16), cMuted)
 
 proc frame*(ren: Renderer; now: int) =
   clear(ren, cBg)

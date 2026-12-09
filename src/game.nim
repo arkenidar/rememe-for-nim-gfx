@@ -9,6 +9,7 @@ import ui/layout
 export layout    # re-export Rect, Node, Hints, applyLayout for render.nim
 
 import ui/events    # hitRect for input hit-testing
+import std/math     # sqrt for adaptive grid columns
 
 type
   CardState* = enum
@@ -139,6 +140,19 @@ proc rebuildGrid() =
     gridNode.children.add(card)
     cardNodes[i] = card
 
+proc nearestDivisor(n, target: int): int =
+  ## Divisor of `n` closest to `target` (avoids empty cells in the grid).
+  var best = 1
+  var bestDiff = n
+  var d = 1
+  while d * d <= n:
+    if n mod d == 0:
+      let hi = n div d
+      if abs(d - target) < bestDiff: bestDiff = abs(d - target); best = d
+      if abs(hi - target) < bestDiff: bestDiff = abs(hi - target); best = hi
+    inc d
+  best
+
 proc relayout*(w, h: float) =
   lastW = w; lastH = h
   landscape = w > h
@@ -152,14 +166,19 @@ proc relayout*(w, h: float) =
     buildLayout()
     rebuildGrid()
 
-  # board width cap: keep cards from getting too wide (gentle in landscape).
-  let boardH = if landscape: h - float(MARGIN)
-               else: h - scl(float(HUD_H)) - float(MARGIN)
-  var maxBoardW = 0.0
-  if rows > 0 and boardH > 0.0:
-    maxBoardW = boardH * (float(COLS) / float(rows))
-    if landscape: maxBoardW *= 1.5
-  gridNode.maxW = maxBoardW
+  # choose grid columns: fixed in portrait, adapted to the screen in landscape
+  # (square-ish cards) — the divisor of nCards nearest the ideal column count.
+  if nCards > 0:
+    if landscape:
+      let regionW = w - 2.0 * float(MARGIN) - scl(150.0)
+      let boardH = h - float(MARGIN)
+      if regionW > 1.0 and boardH > 1.0:
+        let ideal = int(sqrt(float(nCards) * regionW / boardH) + 0.5)
+        gridNode.cols = max(2, nearestDivisor(nCards, max(2, ideal)))
+    else:
+      gridNode.cols = COLS
+  else:
+    gridNode.cols = COLS
 
   # configure the play screen per orientation.
   if landscape:

@@ -85,9 +85,12 @@ proc rngNext(): uint32 =
 proc buildLayout*() =
   ## Build the three screen layouts once; re-flow them with relayout().
 
-  # ---- title screen ----
+  # ---- title screen (content vertically centered, footer bottom-docked) ----
   titleRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                    padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 10.0)
+  titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  let titleCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
+  let titleContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 10.0)
   titleLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
   sizeLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
   let sizeRow = Node(kind: lkHorizontal, hints: {hCenterX}, gapH: 8.0, minH: 64.0)
@@ -97,30 +100,31 @@ proc buildLayout*() =
   sizeRow.children = @[titleArrowL, sizeTextNode, titleArrowR]
   pairsLabelNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 34.0)
   titleStart = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
-  titleFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
-  let titleSpacer = Node(kind: lkLeaf, hints: {hFillX, hFillY})
-  titleRoot.children = @[titleLabelNode, sizeLabelNode, sizeRow, pairsLabelNode,
-                         titleStart, titleFooterNode, titleSpacer]
+  titleContent.children = @[titleLabelNode, sizeLabelNode, sizeRow, pairsLabelNode, titleStart]
+  titleCenter.children = @[titleContent]
+  titleRoot.children = @[titleFooterNode, titleCenter]
 
-  # ---- play screen ----
+  # ---- play screen (HUD top; board constrained + centered) ----
   playRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                   padL: float(MARGIN), padR: float(MARGIN), padT: 0.0, padB: float(MARGIN))
   hudNode = Node(kind: lkLeaf, hints: {hFillX}, minH: float(HUD_H))
-  gridNode = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: COLS,
+  gridNode = Node(kind: lkMatrix, hints: {hFillX, hFillY, hCenterX}, cols: COLS,
                   gapH: float(GAP), gapV: float(GAP))
   playRoot.children = @[hudNode, gridNode]
 
-  # ---- win screen ----
+  # ---- win screen (content vertically centered, footer bottom-docked) ----
   winRoot = Node(kind: lkVertical, hints: {hFillX, hFillY},
                  padL: float(MARGIN), padR: float(MARGIN), padT: 20.0, padB: 20.0, gapV: 12.0)
+  winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
+  let winCenter = Node(kind: lkMatrix, hints: {hFillX, hFillY}, cols: 1)
+  let winContent = Node(kind: lkVertical, hints: {hFillX, hCenterY, hFillCol, hFillRow}, gapV: 12.0)
   winTitleNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 96.0)
   winMovesNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
   winTimeNode = Node(kind: lkLeaf, hints: {hFillX}, minH: 40.0)
   winAgain = Node(kind: lkLeaf, hints: {hCenterX, hFixW, hFixH}, fixedW: 200.0, fixedH: 64.0)
-  winFooterNode = Node(kind: lkLeaf, hints: {hFillX, hSideBottom}, minH: 34.0)
-  let winSpacer = Node(kind: lkLeaf, hints: {hFillX, hFillY})
-  winRoot.children = @[winTitleNode, winMovesNode, winTimeNode, winAgain,
-                       winFooterNode, winSpacer]
+  winContent.children = @[winTitleNode, winMovesNode, winTimeNode, winAgain]
+  winCenter.children = @[winContent]
+  winRoot.children = @[winFooterNode, winCenter]
 
 proc rebuildGrid() =
   nCards = COLS * rows
@@ -133,6 +137,11 @@ proc rebuildGrid() =
 
 proc relayout*(w, h: float) =
   lastW = w; lastH = h
+  # keep cards roughly square: cap the board width to the available height,
+  # scaled by cols/rows, so it doesn't sprawl on wide windows.
+  let boardH = h - float(HUD_H) - float(MARGIN)
+  if rows > 0 and boardH > 0.0:
+    gridNode.maxW = boardH * (float(COLS) / float(rows))
   applyLayout(titleRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
   applyLayout(playRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
   applyLayout(winRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
@@ -203,6 +212,8 @@ proc handleTap*(x, y: float; now: int) =
     if hitRect(x, y, titleArrowL.rect.x, titleArrowL.rect.y, titleArrowL.rect.w, titleArrowL.rect.h):
       changeRows(-1)
     elif hitRect(x, y, titleArrowR.rect.x, titleArrowR.rect.y, titleArrowR.rect.w, titleArrowR.rect.h):
+      changeRows(1)
+    elif hitRect(x, y, sizeTextNode.rect.x, sizeTextNode.rect.y, sizeTextNode.rect.w, sizeTextNode.rect.h):
       changeRows(1)
     elif hitRect(x, y, titleStart.rect.x, titleStart.rect.y, titleStart.rect.w, titleStart.rect.h):
       startGame(now)

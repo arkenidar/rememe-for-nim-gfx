@@ -140,8 +140,20 @@ proc relayout*(w, h: float) =
   # keep cards roughly square: cap the board width to the available height,
   # scaled by cols/rows, so it doesn't sprawl on wide windows.
   let boardH = h - float(HUD_H) - float(MARGIN)
+  var maxBoardW = 0.0
   if rows > 0 and boardH > 0.0:
-    gridNode.maxW = boardH * (float(COLS) / float(rows))
+    maxBoardW = boardH * (float(COLS) / float(rows))
+  gridNode.maxW = maxBoardW
+
+  # landscape orientation: also centre the HUD strip to the board's width so
+  # the header lines up with the (centred, narrower) board.
+  if w > h and maxBoardW > 0.0:
+    hudNode.hints = {hFillX, hCenterX}
+    hudNode.maxW = maxBoardW
+  else:
+    hudNode.hints = {hFillX}
+    hudNode.maxW = 0.0
+
   applyLayout(titleRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
   applyLayout(playRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))
   applyLayout(winRoot, Rect(x: 0.0, y: 0.0, w: w, h: h))

@@ -4,8 +4,8 @@ A tiny **memory game** — match pairs of revealed symbols — ported to **Nim**
 top of **[nim-gfx](https://github.com/arkenidar/nim-gfx)** (SDL2 + Cairo + HarfBuzz + FreeType). This is the Nim
 version of [rememe](https://github.com/arkenidar/rememe).
 
-**▶ Try it live (WASM):** https://arkenidar.com/web/wasm/rememe/ — built from this
-repo with `./wasm/build.sh`.
+**▶ Try it live (WASM, maintainer's deployment):** https://arkenidar.com/web/wasm/rememe/
+— built from this repo with `./wasm/build.sh`.
 
 Same game, same rules, now with a responsive layout that reflows to the window
 size (no letterbox): flip cards to find pairs, with a flip animation and

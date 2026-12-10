@@ -1,6 +1,6 @@
 # Deploying rememe (WASM)
 
-## URL
+## URL (maintainer's deployment)
 
 - <https://arkenidar.com/web/wasm/rememe/> — memory game
 
@@ -15,9 +15,16 @@ Serve locally to eyeball before deploying:
 The font is embedded in `rememe.wasm` via `--embed-file`, so the deployable
 folder is **3 files**.
 
-## Deploy to arkenidar.com (Contabo)
+## Deploy (optional)
 
-    rsync -av web/wasm/rememe/ USER@contabo2:/var/www/arkenidar.com/web/wasm/rememe/
+Publishing is opt-in. Set `DEPLOY_HOST` to an rsync destination and the deploy
+script pushes; otherwise it only stages locally:
+
+    DEPLOY_HOST='user@host:/var/www/you/web/wasm/rememe/' ./wasm/deploy.sh
+
+Or run the rsync directly:
+
+    rsync -av web/wasm/rememe/ user@host:/var/www/you/web/wasm/rememe/
 
 The full hub (which links `gfx/` + `rememe/`) is assembled by nim-gfx's
 `wasm/deploy.sh`; rememe can also be deployed standalone with the command above.
